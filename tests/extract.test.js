@@ -69,3 +69,54 @@ test('reports blank paper as no signature', () => {
   assert.equal(extractSignature(canvas()), null);
   assert.equal(extractSignature(canvas((x, y) => 225 + ((x * 7 + y * 13) % 9))), null);
 });
+
+/** A small printed "letter": a hollow block, like print seen in a photo. */
+function letter(img, x, y, rgb = [30, 30, 30]) {
+  for (let i = 0; i <= 14; i++) for (const [px, py] of [[x, y + i], [x + 10, y + i], [x + Math.min(i, 10), y], [x + Math.min(i, 10), y + 14]]) {
+    dot(img, px, py, 1, rgb);
+  }
+}
+const word = (img, x, y, n, rgb) => { for (let i = 0; i < n; i++) letter(img, x + i * 16, y, rgb); };
+const rule = (img, x0, y0, x1, y1) => {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  for (let i = 0; i <= n; i++) dot(img, Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, [50, 50, 50]);
+};
+
+/** A signature on a form: printed words around it, ruled lines through and beside it. */
+function form(ink) {
+  const img = scribble(canvas(), ink);
+  word(img, 40, 20, 12);
+  word(img, 60, 190, 7);
+  word(img, 330, 205, 8);
+  rule(img, 30, 150, 570, 154);
+  rule(img, 100, 180, 280, 180); // a short line
+  rule(img, 560, 20, 560, 220); // a table edge
+  return img;
+}
+
+for (const [name, ink] of [['blue', [20, 30, 120]], ['black', [15, 15, 15]]]) {
+  test(`leaves printed text and lines behind (${name} ink)`, () => {
+    const out = extractSignature(form(ink));
+    const clean = extractSignature(scribble(canvas(), ink));
+    assert.ok(out.width <= clean.width + 8 && out.height <= clean.height + 8, `${out.width}x${out.height} vs ${clean.width}x${clean.height}`);
+    assert.ok(solid(out) > solid(clean) * 0.85 && solid(out) < solid(clean) * 1.1, `${solid(out)} vs ${solid(clean)}`);
+  });
+}
+
+test('blue ink sheds black print that touches it', () => {
+  const img = scribble(canvas());
+  word(img, 280, 105, 6); // printed over the middle of the signature
+  const out = extractSignature(img);
+  let black = 0;
+  for (let i = 0; i < out.data.length; i += 4) if (out.data[i + 3] > 200 && out.data[i + 2] - out.data[i] < 20) black++;
+  assert.ok(black < 40, `${black} black pixels left`);
+});
+
+test('keeps a dot and a second name', () => {
+  const img = scribble(canvas());
+  dot(img, 240, 50, 3, [20, 30, 120]);
+  for (let x = 480; x <= 570; x++) dot(img, x, Math.round(110 + 35 * Math.sin(x / 12)), 2, [20, 30, 120]);
+  const out = extractSignature(img);
+  assert.ok(out.width > 415, `second name kept, width ${out.width}`);
+  assert.ok(out.height > extractSignature(scribble(canvas())).height, 'dot kept');
+});

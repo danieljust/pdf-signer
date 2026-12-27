@@ -40,10 +40,11 @@
     </section>
 
     <div class="work" id="work" hidden>
-      <aside class="side" aria-label="Signature">
-        <h2>Signature</h2>
+      <aside class="side" aria-label="Signatures">
+        <h2>Signatures</h2>
         <input type="file" id="sig-input" accept="image/*,.heic,.heif" hidden>
-        <button class="btn btn--line" type="button" id="sig-open">Upload signature</button>
+        <div class="signers" id="signers" role="radiogroup" aria-label="Signature used for boxes"></div>
+        <button class="btn btn--line" type="button" id="sig-add">Upload signature</button>
         <p class="hint" id="sig-hint">A photo of your signature on plain paper works best.</p>
         <p class="error" id="sig-error" role="alert"></p>
 
@@ -53,14 +54,16 @@
           <label class="field" for="strength">Strength</label>
           <input type="range" id="strength" min="0" max="100" value="50">
 
-          <label class="check"><input type="checkbox" id="lines" checked> Remove printed lines</label>
+          <label class="check"><input type="checkbox" id="lines" checked> Remove printed lines and text</label>
 
-          <p class="field" id="crop-label">Crop: drag over your picture</p>
+          <p class="field" id="crop-label">Crop: drag around your signature</p>
           <div class="crop" id="crop">
             <canvas id="crop-canvas" aria-labelledby="crop-label"></canvas>
             <div class="crop__sel" id="crop-sel" hidden></div>
           </div>
           <button class="btn btn--line" type="button" id="crop-reset" hidden>Use whole picture</button>
+          <button class="btn btn--line" type="button" id="sig-replace">Replace picture</button>
+          <button class="btn btn--line" type="button" id="sig-remove">Remove signature</button>
         </div>
       </aside>
 

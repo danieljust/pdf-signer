@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rect, resize, settle } from '../js/boxes.js';
+import { corners, rect, resize, settle, snap } from '../js/boxes.js';
 
 const page = { width: 600, height: 800 };
 
@@ -25,4 +25,23 @@ test('resizing holds the top-left corner still', () => {
   const a = rect(box, page, 3), b = rect(resize(box, page, 3, 0.4), page, 3);
   assert.ok(Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9);
   assert.equal(b.w, 0.4);
+});
+
+test('a turned box stays wholly on the page', () => {
+  const box = { cx: 0.99, cy: 0.99, w: 0.4, angle: 90 };
+  for (const [x, y] of Object.values(corners(box, page, 3))) {
+    assert.ok(x >= -1e-9 && x <= page.width + 1e-9 && y >= -1e-9 && y <= page.height + 1e-9, `${x},${y}`);
+  }
+});
+
+test('a quarter turn stands the box on end, clockwise', () => {
+  const c = corners({ cx: 0.5, cy: 0.5, w: 0.3, angle: 90 }, page, 3);
+  assert.ok(Math.abs(c.topLeft[0] - 330) < 1e-9 && Math.abs(c.topLeft[1] - 310) < 1e-9);
+});
+
+test('angles snap near quarter turns and wrap around', () => {
+  assert.equal(snap(92), 90);
+  assert.equal(snap(45), 45);
+  assert.equal(snap(270), -90);
+  assert.equal(snap(-2), 0);
 });

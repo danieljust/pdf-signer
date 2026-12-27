@@ -86,8 +86,8 @@ function split(dark) {
 }
 
 /** Erases long, thin, near-horizontal printed lines, keeping strokes that cross them. */
-function removeLines(alpha, width, height) {
-  const need = Math.floor(width * 0.45);
+function removeLines(alpha, width, height, share = 0.45) {
+  const need = Math.floor(width * share);
   const ink = (x, y) => y >= 0 && y < height && alpha[y * width + x] > 0.3;
   for (let pass = 0; pass < 4; pass++) {
     let best = null;
@@ -126,12 +126,22 @@ function removeLines(alpha, width, height) {
   }
 }
 
-/** Keeps connected marks, dropping dust and dark bands along the photo's edges. */
-function keepStrokes(alpha, width, height) {
+/** Upright ruled lines: the same search on the picture turned on its side. */
+function removeUprightLines(alpha, width, height) {
+  const turned = new Float32Array(alpha.length);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) turned[x * height + y] = alpha[y * width + x];
+  // A higher share than for level lines, so that tall straight strokes survive.
+  removeLines(turned, height, width, 0.65);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) alpha[y * width + x] = turned[x * height + y];
+}
+
+/** Connected marks, without dust and dark bands along the photo's edges. */
+function marks(alpha, width, height) {
   const n = width * height;
-  const seen = new Uint8Array(n), keep = new Uint8Array(n);
+  const seen = new Uint8Array(n);
   const stack = new Int32Array(n);
   const dust = Math.max(6, Math.round(n * 0.00002));
+  const found = [];
   for (let start = 0; start < n; start++) {
     if (seen[start] || alpha[start] <= 0.25) continue;
     const members = [];
@@ -151,12 +161,91 @@ function keepStrokes(alpha, width, height) {
         }
       }
     }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
     const touches = x0 === 0 || y0 === 0 || x1 === width - 1 || y1 === height - 1;
-    const long = x1 - x0 + 1 > width * 0.6 || y1 - y0 + 1 > height * 0.6;
-    const solid = members.length / ((x1 - x0 + 1) * (y1 - y0 + 1)) > 0.3;
+    const long = w > width * 0.6 || h > height * 0.6;
+    const solid = members.length / (w * h) > 0.3;
     if (members.length < dust || peak < 0.6 || (touches && long && solid)) continue;
-    for (const i of members) keep[i] = 1;
+    found.push({ members, x0, x1, y0, y1, w, h });
   }
+  return found;
+}
+
+/** A short piece of ruled line that the line search was too strict to take. */
+const isDash = (m, width, height) =>
+  (m.h <= Math.max(6, m.w * 0.08) && m.w >= width * 0.08) ||
+  (m.w <= Math.max(6, m.h * 0.08) && m.h >= height * 0.15);
+
+/** The signature is taken to be the biggest mark that is not a line. */
+function biggest(list, width, height) {
+  let best = null;
+  for (const m of list) {
+    if (!isDash(m, width, height) && (!best || Math.hypot(m.w, m.h) > Math.hypot(best.w, best.h))) best = m;
+  }
+  return best;
+}
+
+/** Printed words: four or more small marks of one height, side by side. */
+function printedRows(list, main) {
+  const small = list.filter((m) => m !== main && m.h <= main.h * 0.5).sort((a, b) => a.x0 - b.x0);
+  const rows = [];
+  for (const m of small) {
+    const row = rows.find((r) => {
+      const last = r[r.length - 1];
+      return Math.max(m.h, last.h) <= Math.min(m.h, last.h) * 1.6 &&
+        Math.abs(m.y0 + m.y1 - last.y0 - last.y1) <= last.h &&
+        m.x0 - last.x1 <= last.h * 1.5 && m.x0 > last.x0;
+    });
+    if (row) row.push(m);
+    else rows.push([m]);
+  }
+  return new Set(rows.filter((r) => r.length >= 4).flat());
+}
+
+/** Picks the marks that belong to the signature and leaves print behind. */
+function belonging(list, main, width, height) {
+  const printed = printedRows(list, main);
+  const reach = Math.max(main.w, main.h);
+  return list.filter((m) => {
+    if (m === main) return true;
+    if (printed.has(m) || isDash(m, width, height)) return false;
+    const gap = Math.max(0, m.x0 - main.x1, main.x0 - m.x1, m.y0 - main.y1, main.y0 - m.y1);
+    const size = Math.max(m.w, m.h) / reach;
+    if (size >= 0.5) return true; // a second name or a large initial
+    if (size >= 0.2) return gap <= reach * 0.35;
+    // Dots and ticks must sit on or just beside the signature.
+    const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2, margin = main.h * 0.3;
+    return cx >= main.x0 - margin && cx <= main.x1 + margin && cy >= main.y0 - margin && cy <= main.y1 + margin;
+  });
+}
+
+/** How coloured a pixel is, from 0 (grey or black) to 1, however faint it is. */
+function colourfulness(rgb, bg, i) {
+  const r = Math.min(255, (rgb[i * 3] * 255) / bg[i]);
+  const g = Math.min(255, (rgb[i * 3 + 1] * 255) / bg[i]);
+  const b = Math.min(255, (rgb[i * 3 + 2] * 255) / bg[i]);
+  const low = Math.min(r, g, b);
+  return (Math.max(r, g, b) - low) / Math.max(32, 255 - low);
+}
+
+/** Clears every pixel outside the signature's own strokes. */
+function keepSignature(alpha, width, height, rgb, bg, tidy) {
+  let list = marks(alpha, width, height);
+  if (tidy && list.length) {
+    let main = biggest(list, width, height);
+    if (main) {
+      const mean = main.members.reduce((sum, i) => sum + colourfulness(rgb, bg, i), 0) / main.members.length;
+      // Coloured ink: anything grey or black is print, even where it touches.
+      if (mean > 0.25) {
+        for (let i = 0; i < alpha.length; i++) if (alpha[i] && colourfulness(rgb, bg, i) < 0.18) alpha[i] = 0;
+        list = marks(alpha, width, height);
+        main = biggest(list, width, height);
+      }
+    }
+    list = main ? belonging(list, main, width, height) : [];
+  }
+  const keep = new Uint8Array(width * height);
+  for (const m of list) for (const i of m.members) keep[i] = 1;
   // One pixel of soft edge around each kept stroke keeps it smooth.
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -188,8 +277,11 @@ export function extractSignature(image, { strength = 50, lines = true } = {}) {
     const t = clamp((dark[i] - level * 0.6) / (level * 0.7), 0, 1);
     alpha[i] = t * t * (3 - 2 * t);
   }
-  if (lines) removeLines(alpha, width, height);
-  keepStrokes(alpha, width, height);
+  if (lines) {
+    removeLines(alpha, width, height);
+    removeUprightLines(alpha, width, height);
+  }
+  keepSignature(alpha, width, height, rgb, bg, lines);
 
   let x0 = width, x1 = -1, y0 = height, y1 = -1;
   for (let y = 0; y < height; y++) {
