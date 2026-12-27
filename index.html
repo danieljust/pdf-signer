@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Sign a PDF</title>
+  <meta name="description" content="Put your handwritten signature on a PDF without uploading it anywhere.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 11c3-9 5-9 4-3s2 3 3 0 1 3 5 1' fill='none' stroke='%23b6f25a' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="is-empty">
+  <header class="bar">
+    <p class="bar__name">Countersign</p>
+    <p class="bar__file" id="file-name" hidden></p>
+    <div class="bar__actions" id="doc-actions" hidden>
+      <button class="btn btn--line" type="button" data-open>Open another</button>
+      <button class="btn btn--line" type="button" id="add-box">Add box</button>
+      <button class="btn btn--primary" type="button" id="download" disabled>Download signed PDF</button>
+    </div>
+  </header>
+
+  <noscript><p class="noscript">Signing happens entirely in your browser, so this page needs JavaScript turned on.</p></noscript>
+
+  <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden>
+
+  <main>
+    <section class="start" id="start">
+      <div class="start__text">
+        <h1>Sign a PDF, privately.</h1>
+        <p class="lead">Your files never leave this device.</p>
+        <p><button class="btn btn--primary" type="button" data-open>Open PDF</button></p>
+        <p class="hint">Or drop a PDF anywhere on this page.</p>
+        <p class="error" id="start-error" role="alert"></p>
+      </div>
+      <figure class="scan ticks">
+        <canvas id="cloud" role="img" aria-label="A sheet of paper drawn as points, with a signature in lime"></canvas>
+        <button class="btn btn--line scan__pause" type="button" id="cloud-pause">Pause</button>
+      </figure>
+    </section>
+
+    <div class="work" id="work" hidden>
+      <aside class="side" aria-label="Signature">
+        <h2>Signature</h2>
+        <input type="file" id="sig-input" accept="image/*,.heic,.heif" hidden>
+        <button class="btn btn--line" type="button" id="sig-open">Upload signature</button>
+        <p class="hint" id="sig-hint">A photo of your signature on plain paper works best.</p>
+        <p class="error" id="sig-error" role="alert"></p>
+
+        <div id="sig-tools" hidden>
+          <div class="swatch" id="swatch"></div>
+
+          <label class="field" for="strength">Strength</label>
+          <input type="range" id="strength" min="0" max="100" value="50">
+
+          <label class="check"><input type="checkbox" id="lines" checked> Remove printed lines</label>
+
+          <p class="field" id="crop-label">Crop: drag over your picture</p>
+          <div class="crop" id="crop">
+            <canvas id="crop-canvas" aria-labelledby="crop-label"></canvas>
+            <div class="crop__sel" id="crop-sel" hidden></div>
+          </div>
+          <button class="btn btn--line" type="button" id="crop-reset" hidden>Use whole picture</button>
+        </div>
+      </aside>
+
+      <section class="doc" aria-label="Document">
+        <p class="doc__status" id="status" role="status"></p>
+        <div class="pages" id="pages"></div>
+      </section>
+    </div>
+  </main>
+
+  <p class="drop" id="drop" hidden>Drop to open</p>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
