@@ -3,8 +3,8 @@
 Put a picture of your handwritten signature on a PDF, in the browser. Nothing is uploaded and nothing is stored.
 
 1. Open a PDF.
-2. Click where you want to sign. Drag, resize or delete the boxes.
-3. Upload a photo of your signature (PNG, JPG, HEIC and more). Only the pen strokes are kept.
+2. Click where you want to sign. Drag, resize, rotate or delete the boxes.
+3. Upload a photo of a signature (PNG, JPG, HEIC and more). Only the pen strokes are kept. Add one for each person signing; select a box, then pick whose signature it shows.
 4. Download the signed PDF.
 
 This places a visual signature. It is not a certificate-based digital signature.

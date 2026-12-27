@@ -1,20 +1,21 @@
 // Builds the Signed PDF. `lib` is pdf-lib, passed in so tests can use the same code.
-import { rect } from './boxes.js';
+import { corners } from './boxes.js';
 
 /**
+ * @param signatures Map of id to PNG bytes
+ * @param boxes each with the `signature` id it shows
  * @param pages per page: {width, height, toPdf(x, y)} for the page as displayed
  */
-export async function signPdf(lib, source, png, boxes, pages) {
+export async function signPdf(lib, source, signatures, boxes, pages) {
   const doc = await lib.PDFDocument.load(source);
-  const image = await doc.embedPng(png);
-  const aspect = image.width / image.height;
+  const images = new Map();
   for (const box of boxes) {
+    if (!images.has(box.signature)) images.set(box.signature, await doc.embedPng(signatures.get(box.signature)));
+    const image = images.get(box.signature);
     const view = pages[box.page];
-    const r = rect(box, view, aspect);
-    const left = r.x * view.width, right = (r.x + r.w) * view.width;
-    const top = r.y * view.height, bottom = (r.y + r.h) * view.height;
-    // Mapping three corners covers page rotation, crop offsets and user units.
-    const bl = view.toPdf(left, bottom), br = view.toPdf(right, bottom), tl = view.toPdf(left, top);
+    const c = corners(box, view, image.width / image.height);
+    // Mapping three corners covers turned boxes, page rotation, crop offsets and user units.
+    const bl = view.toPdf(...c.bottomLeft), br = view.toPdf(...c.bottomRight), tl = view.toPdf(...c.topLeft);
     doc.getPage(box.page).drawImage(image, {
       x: bl[0],
       y: bl[1],

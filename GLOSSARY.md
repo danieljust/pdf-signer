@@ -8,6 +8,10 @@ Placing a picture of a handwritten signature onto a PDF. It is a visual mark, no
 The document a person chooses to sign. It is never changed.
 _Avoid_: Input file, original
 
+**Signer**:
+A person signing the **Source PDF**. Each has one **Signature**, and there can be several.
+_Avoid_: User, party
+
 **Signature Image**:
 The photo or picture of a handwritten signature that the person provides.
 _Avoid_: Upload, scan
@@ -21,9 +25,9 @@ Producing the **Signature** from a **Signature Image**.
 _Avoid_: Cleanup, background removal
 
 **Signature Box**:
-A place on a page of the **Source PDF** where the **Signature** will appear.
+A place on a page of the **Source PDF** where one **Signer**'s **Signature** will appear, at any angle.
 _Avoid_: Field, placeholder, annotation
 
 **Signed PDF**:
-A new copy of the **Source PDF** with the **Signature** drawn into every **Signature Box**.
+A new copy of the **Source PDF** with a **Signature** drawn into every **Signature Box**.
 _Avoid_: Output, result
